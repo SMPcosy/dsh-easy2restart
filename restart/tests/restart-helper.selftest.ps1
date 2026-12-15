@@ -315,12 +315,19 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
 public static class Program
 {
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetConsoleWindow();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(uint processId);
+
     private static string ExePath
     {
         get { return Process.GetCurrentProcess().MainModule.FileName; }
@@ -408,6 +415,13 @@ public static class Program
         int pid = Process.GetCurrentProcess().Id;
         StringBuilder sb = new StringBuilder();
         sb.AppendLine("pid=" + pid);
+        // Mirror Electron: attach to the parent's console unless told not to.
+        if (Environment.GetEnvironmentVariable("ELECTRON_NO_ATTACH_CONSOLE") != "1")
+        {
+            AttachConsole(0xFFFFFFFF);
+        }
+        sb.AppendLine("consoleWindow=" + (GetConsoleWindow() == IntPtr.Zero ? "0" : "1"));
+        AppendEnv(sb, "electronNoAttachConsole", "ELECTRON_NO_ATTACH_CONSOLE");
         AppendEnv(sb, "electronRunAsNode", "ELECTRON_RUN_AS_NODE");
         AppendEnv(sb, "subprocessRunner", "DSH_SUBPROCESS_RUNNER");
         AppendEnv(sb, "nodeOptions", "NODE_OPTIONS");
@@ -501,6 +515,8 @@ function Test-GracefulClean {
     Assert-True ($log -notmatch 'Stop-Process -Force issued') 'clean graceful path must not force-stop anything'
     Assert-True ($log -match ('success: newPid=' + $newPid + ' forced=False')) 'log missing success line'
     $marker = Get-LaunchedMarker -StateDir $p.StateDir -ExpectedPid $newPid
+    Assert-True ($marker -match '(?m)^consoleWindow=0\r?$') 'relaunched dummy inherited the helper console'
+    Assert-True ($marker -match '(?m)^electronNoAttachConsole=1\r?$') 'relaunched dummy must carry ELECTRON_NO_ATTACH_CONSOLE=1'
     Assert-ClearedLaunchEnv -MarkerText $marker -Label 'graceful-clean'
     Assert-True ($null -ne (Get-ProcessOrNull $newPid)) 'relaunched dummy is not alive'
     Remove-RelaunchedDummy -NewPid $newPid
@@ -653,8 +669,8 @@ function Test-MissingExeAfterTreeCleanup {
     Assert-True ($log -match 'all original targets ended; launching new instance \(forced=True\)') 'tree was not fully cleaned before launch validation'
     Assert-True ($log -match 'FAILED phase=launching forced=True: executable not found:') 'log missing executable-not-found failure'
     Assert-True ($log -match 'test dialog suppression active; native failure dialog skipped') 'failure handler did not reach native dialog call site'
-    Assert-True (-not $log.Contains('Start-Process exe=')) 'Start-Process must not be invoked for missing exe'
-    Add-Pass 'failed-relaunch-after-forced-cleanup' ('forced tree cleanup verified before launch; missing exe produced exit=1, state=failed phase=launching forced=true; no Start-Process and no new instance')
+    Assert-True (-not $log.Contains('LaunchDetached exe=')) 'launcher must not be invoked for missing exe'
+    Add-Pass 'failed-relaunch-after-forced-cleanup' ('forced tree cleanup verified before launch; missing exe produced exit=1, state=failed phase=launching forced=true; no launch attempt and no new instance')
 }
 
 function Test-ProtectedAncestorRefusal {

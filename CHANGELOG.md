@@ -2,6 +2,12 @@
 
 本文件记录面向用户的变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## 未发布
+
+### 修复
+
+- **Windows 重启后残留的终端窗口会连带关闭 DSH**：重启 helper 启动新实例时改用 `DETACHED_PROCESS`，并注入 `ELECTRON_NO_ATTACH_CONSOLE=1`，避免新 DSH 附着 helper 的控制台。helper 退出后终端窗口自动关闭，关闭残留窗口不再影响新实例。
+
 ## 0.4.0 — 2026-12-16
 
 **安全与交互改造版（Windows + macOS，以 DSH 0.3.0-rc.2 为验证目标）**

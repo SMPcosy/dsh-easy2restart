@@ -143,7 +143,10 @@ function Show-FailureDialog {
 
 $script:NativeSource = @'
 using System;
+using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class DshEasy2RestartNative
 {
@@ -172,6 +175,74 @@ public static class DshEasy2RestartNative
 
     [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool PostMessage(IntPtr hWnd, uint message, UIntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct STARTUPINFO
+    {
+        public int cb;
+        public string lpReserved;
+        public string lpDesktop;
+        public string lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2;
+        public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_INFORMATION
+    {
+        public IntPtr hProcess;
+        public IntPtr hThread;
+        public int dwProcessId;
+        public int dwThreadId;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CreateProcess(
+        string lpApplicationName,
+        StringBuilder lpCommandLine,
+        IntPtr lpProcessAttributes,
+        IntPtr lpThreadAttributes,
+        bool bInheritHandles,
+        uint dwCreationFlags,
+        IntPtr lpEnvironment,
+        string lpCurrentDirectory,
+        ref STARTUPINFO lpStartupInfo,
+        out PROCESS_INFORMATION lpProcessInformation);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    public static int LaunchDetached(string exePath, string workDir)
+    {
+        if (String.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+            throw new FileNotFoundException("executable not found", exePath);
+
+        STARTUPINFO si = new STARTUPINFO();
+        si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+        PROCESS_INFORMATION pi;
+        const uint DETACHED_PROCESS = 0x00000008;
+        const uint CREATE_NEW_PROCESS_GROUP = 0x00000200;
+        StringBuilder commandLine = new StringBuilder("\"" + exePath + "\"");
+
+        bool ok = CreateProcess(
+            exePath, commandLine, IntPtr.Zero, IntPtr.Zero, false,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, IntPtr.Zero, workDir, ref si, out pi);
+        if (!ok)
+        {
+            int error = Marshal.GetLastWin32Error();
+            throw new Win32Exception(error, "detached launch failed: " + new Win32Exception(error).Message);
+        }
+        try
+        {
+            return pi.dwProcessId;
+        }
+        finally
+        {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+    }
 
     public static string RequestSessionEnd(int targetPid, int perWindowTimeoutMs)
     {
@@ -235,15 +306,17 @@ public static class DshEasy2RestartNative
 }
 '@
 
+function Initialize-Native {
+    if (-not ('DshEasy2RestartNative' -as [type])) {
+        Add-Type -TypeDefinition $script:NativeSource -Language CSharp -ErrorAction Stop
+    }
+    $script:NativeLoaded = $true
+}
+
 function Try-RequestSessionEnd {
     param([int]$TargetPid, [int]$PerWindowTimeoutMs = 1000)
     try {
-        if (-not $script:NativeLoaded) {
-            if (-not ('DshEasy2RestartNative' -as [type])) {
-                Add-Type -TypeDefinition $script:NativeSource -Language CSharp -ErrorAction Stop
-            }
-            $script:NativeLoaded = $true
-        }
+        if (-not $script:NativeLoaded) { Initialize-Native }
         # Only windows whose owning process is TargetPid are touched.
         return [DshEasy2RestartNative]::RequestSessionEnd($TargetPid, $PerWindowTimeoutMs)
     } catch {
@@ -651,20 +724,20 @@ try {
     if ([string]::IsNullOrEmpty($workDir)) { throw ('cannot determine working directory for: ' + $exeFull) }
 
     Clear-InheritedLaunchEnvironment
-    Write-Log ('Start-Process exe=' + $exeFull + ' workDir=' + $workDir)
-    $newProc = Start-Process -FilePath $exeFull -WorkingDirectory $workDir -PassThru -ErrorAction Stop
-    if ($null -eq $newProc -or $newProc.Id -le 0) { throw 'Start-Process did not return a valid process' }
-    $newPidValue = [int]$newProc.Id
+    # Start detached so the old helper console can close without taking DSH down.
+    # Electron consults this at startup and would otherwise re-attach to the helper's console.
+    [Environment]::SetEnvironmentVariable('ELECTRON_NO_ATTACH_CONSOLE', '1', 'Process')
+    Write-Log ('LaunchDetached exe=' + $exeFull + ' workDir=' + $workDir)
+    Initialize-Native
+    $newPidValue = [int][DshEasy2RestartNative]::LaunchDetached($exeFull, $workDir)
+    if ($newPidValue -le 0) { throw 'detached launch did not return a valid process' }
     Write-Log ('new process started newPid=' + $newPidValue + '; verification waitMs=' + $script:LaunchWaitMs)
 
     Start-Sleep -Milliseconds $script:LaunchWaitMs
     $newAlive = $false
     try {
-        $newProc.Refresh()
-        if (-not $newProc.HasExited) {
-            $liveCheck = Get-Process -Id $newPidValue -ErrorAction Stop
-            if ($null -ne $liveCheck) { $newAlive = $true }
-        }
+        $liveCheck = Get-Process -Id $newPidValue -ErrorAction Stop
+        if ($null -ne $liveCheck -and -not $liveCheck.HasExited) { $newAlive = $true }
     } catch {
         $newAlive = $false
     }
