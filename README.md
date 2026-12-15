@@ -4,7 +4,7 @@
   <p><strong>DeepSeek Harness 的重启与安全归档插件</strong><br />
   有活动就不打断；空闲时才重启。归档前先确认，备份由你决定。</p>
   <p>
-    <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-2F6F62?style=flat-square" />
+    <img alt="Version 0.4.2" src="https://img.shields.io/badge/version-0.4.2-2F6F62?style=flat-square" />
     <img alt="DSH 0.3.0-rc.2" src="https://img.shields.io/badge/DSH-0.3.0--rc.2-4C6EF5?style=flat-square" />
     <img alt="Platform Windows / macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2F6F62?style=flat-square" />
     <img alt="Node.js 22 or later" src="https://img.shields.io/badge/node-%E2%89%A522-2F6F62?style=flat-square" />
@@ -13,11 +13,11 @@
 </div>
 
 > [!IMPORTANT]
-> **0.4.0 是一次安全与交互改造版。** 旧版“活动时倒计时后停止并归档”和“直接强杀重启”已移除。有活动、或无法确认是否空闲时，归档与重启都会被拒绝，绝不自动停止任务。
+> **0.4.2 在 0.4.0 安全与交互改造的基础上，合并了 Windows 与 macOS 的真机重启修复。** 旧版“活动时倒计时后停止并归档”和“直接强杀重启”已移除。有活动、或无法确认是否空闲时，归档与重启都会被拒绝，绝不自动停止任务。本次修复：Windows 重启后的残留控制台不再牵连新 DSH；macOS 新进程校验不再被 `ps` 截断，helper 退出时自动卸载 launchctl job，消除重复弹窗。
 
 ## 这个插件做什么
 
-| 场景 | 0.4.0 的做法 |
+| 场景 | 0.4.2 的做法 |
 | --- | --- |
 | **首次启用** | 询问一次是否开启“会话归档备份”：开启时用系统原生选择器选目录，验证可写后保存；暂不开启也会记住，之后可在右侧栏修改。 |
 | **归档会话** | 先弹确认框，写明备份开关与目标；有活动或状态未知时拒绝归档；只有宿主真正归档成功才安排备份。 |
@@ -32,25 +32,21 @@
 > 已发布到 npm，可直接安装；离线环境或需要固定 tarball 时，可使用下方的 Release 附件。
 
 ```bash
-dsh plugin --profile desktop add dsh-easy2restart@0.4.0
+dsh plugin --profile desktop add dsh-easy2restart@0.4.2
 ```
 
 ### GitHub Release 或本地 tgz（离线 / 手动安装）
 
-从 [Releases](https://github.com/SMPcosy/dsh-easy2restart/releases) 下载 `dsh-easy2restart-0.4.0.tgz`，在 DSH「插件管理」中选择该文件安装；或执行：
+从 [Releases](https://github.com/SMPcosy/dsh-easy2restart/releases) 下载 `dsh-easy2restart-0.4.2.tgz`，在 DSH「插件管理」中选择该文件安装；或执行：
 
 ```bash
-dsh plugin --profile desktop add ./dsh-easy2restart-0.4.0.tgz
+dsh plugin --profile desktop add ./dsh-easy2restart-0.4.2.tgz
 ```
 
-Release 附件 `dsh-easy2restart-0.4.0.tgz` 的 SHA-256：
-
-```text
-1f2668e45b8114c5e036b4d5890dedf3e20df17108c22c50c866e49d05df2686
-```
+Release 附件 `dsh-easy2restart-0.4.2.tgz` 的 SHA-256 记录在该 [Release](https://github.com/SMPcosy/dsh-easy2restart/releases/tag/v0.4.2) 的发布说明中（避免 README 自引用导致 tarball 哈希漂移）。
 
 > [!TIP]
-> 请带版本号安装。pnpm 的 `minimumReleaseAge` 可能让裸包名暂时解析到旧版；安装后在插件管理里确认版本为 `0.4.0`。若管理器要求，按提示重启 DSH 使新插件生效。
+> 请带版本号安装。pnpm 的 `minimumReleaseAge` 可能让裸包名暂时解析到旧版；安装后在插件管理里确认版本为 `0.4.2`。若管理器要求，按提示重启 DSH 使新插件生效。
 
 安装并打开界面后，全新配置会看到一次「会话归档备份」询问；已有配置不会被覆盖，所以老用户不会再次被引导打断。
 
@@ -98,10 +94,10 @@ Release 附件 `dsh-easy2restart-0.4.0.tgz` 的 SHA-256：
 | --- | --- |
 | DSH Desktop | `0.3.0-rc.2` 是唯一验证目标；其他 DSH 版本未作兼容承诺 |
 | 插件离线自检 | **15/15 通过**：路由与本机防护、活动 fail-closed、归档禁止 `stopActivity` 绕过、仅成功才备份、目录白名单、恶意归档名、重启拒绝/重放阻止、macOS launchd 调度、客户端引导与流程结构 |
-| 平台单测 | **12 项：11 通过、1 跳过、0 失败**；跳过项为 Windows 不适用的 `/bin/sh -n` |
+| 平台单测 | **14 项**：macOS 可全跑（含 `/bin/sh -n`）；Windows 默认 11 通过、3 跳过（`/bin/sh` 相关），提供 Git `sh`/`awk` 时 13 通过、1 跳过。新增 macOS 快照解析 fixture、launchctl 清理成功/失败/no-op 行为测试与列序回归断言 |
 | Windows helper 隔离自测 | **7/7 通过**（仅操作临时 dummy 进程）：优雅退出、超时整树清理、重父化/晚生孤儿、主进程先退但后代残留、启动即退出、清理后重开失败、受保护祖先拒绝 |
-| macOS | 重启与目录选择代码已实现，平台单测与脚本静态/语法检查通过；**未在 Mac 实机运行**，正式使用前请先在可回滚环境验收 |
-| 真实双击重启 | 自动化测试没有触发会关闭当前 DSH 的真实重启；真实端到端需在保存工作、全局空闲时人工验收 |
+| macOS | 重启成功路径已在真机验证（Apple Silicon / macOS 27.0 / DSH Desktop 0.3.0-rc.2）：旧主进程优雅退出，新进程被识别，`state: success`、`forced: false`，`launchctl` 无残留 job；**超时强制清理分支与目录选择器未在 Mac 实机覆盖**，强制清理前请先保存工作 |
+| 真实双击重启 | 0.4.1 在 macOS 真机完成过一次成功重启；Windows 当前由 helper 隔离自测覆盖，自动化没有触发会关闭正在运行的 DSH 的真实重启，端到端需在保存工作、全局空闲时人工验收 |
 | 安全边界 | 面向本机桌面用户的工具，不是多用户权限隔离或恶意高权限本地进程的沙箱 |
 
 > [!WARNING]
@@ -121,7 +117,7 @@ Release 附件 `dsh-easy2restart-0.4.0.tgz` 的 SHA-256：
 
 ## 升级、迁移与卸载
 
-- **从 0.3.0 / 旧版本升级**：安装 `0.4.0` 即可；已有配置、备份目录与历史备份格式兼容，已有备份不会移动。0.4.0 起不再有“活动时倒计时停止并归档”的行为，活动时一律拒绝归档与重启。
+- **从 0.3.0 / 0.4.0 / 0.4.1 升级**：安装 `0.4.2` 即可；已有配置、备份目录与历史备份格式兼容，已有备份不会移动。0.4.0 起不再有“活动时倒计时停止并归档”的行为，活动时一律拒绝归档与重启。0.4.1 未单独发布，其 macOS 修复已合并进 0.4.2。
 - **旧包**：`dsh-plugin-easy2restart` 与 `dsh-plugin-safe-archive` 已停止更新并并入 `dsh-easy2restart`；状态文件、备份目录与配置沿用。详见 [RENAME.md](./RENAME.md)。
 - **卸载**：
 
@@ -133,7 +129,7 @@ dsh plugin --profile desktop remove dsh-easy2restart
 
 ## 相关文档
 
-- [CHANGELOG.md](./CHANGELOG.md) — 版本变更与 0.4.0 完整改造说明
+- [CHANGELOG.md](./CHANGELOG.md) — 版本变更与 0.4.2 修复说明
 - [RENAME.md](./RENAME.md) — 旧包迁移与命名对照
 - [LICENSE](./LICENSE) — MIT License
 
@@ -151,7 +147,8 @@ node --test test/platform.unit.test.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File restart/tests/restart-helper.selftest.ps1
 ```
 
-也可以使用 `npm test`、`npm run test:helper:win`。`test/` 下另有旧版 macOS 端到端脚本，仅作历史参考，不是 0.4.0 的验收依据。
+也可以使用 `npm test`、`npm run test:helper:win`。`test/` 下另有旧版 macOS 端到端脚本，仅作历史参考，不是 0.4.2 的验收依据。
+Windows 上若 Git Bash 不在默认路径，可把环境变量 `EASY2RESTART_SH` / `EASY2RESTART_AWK` 指向 `sh.exe` / `awk.exe` 以运行两项 macOS 行为测试。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -168,7 +165,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File restart/tests/restart-helper
 <details>
 <summary><strong>English</strong> — overview, install, and boundaries</summary>
 
-**dsh-easy2restart 0.4.0** is a restart and safe-archive plugin for DeepSeek Harness Desktop, verified against DSH 0.3.0-rc.2. It removes the old “count down, stop the active session, then archive” and direct force-kill behaviors.
+**dsh-easy2restart 0.4.2** is a restart and safe-archive plugin for DeepSeek Harness Desktop, verified against DSH 0.3.0-rc.2. It keeps the 0.4.0 safety/interaction redesign and adds two real-device restart fixes: Windows relaunches DSH detached from the helper console, while macOS no longer truncates the process executable path in `ps` and removes its own launchctl job on helper exit so failed dialogs cannot loop.
 
 ### What it does
 
@@ -181,12 +178,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File restart/tests/restart-helper
 
 ```bash
 # npm
-dsh plugin --profile desktop add dsh-easy2restart@0.4.0
+dsh plugin --profile desktop add dsh-easy2restart@0.4.2
 ```
 
-Or install the `dsh-easy2restart-0.4.0.tgz` release asset from the DSH plugin manager or CLI. Pin the version: pnpm’s `minimumReleaseAge` can skip a fresh release. Restart DSH if the manager asks.
+Or install the `dsh-easy2restart-0.4.2.tgz` release asset from the DSH plugin manager or CLI. Pin the version: pnpm’s `minimumReleaseAge` can skip a fresh release. Restart DSH if the manager asks.
 
-**Requirements and scope:** DSH Desktop 0.3.0-rc.2 (other versions unverified), Node.js 22 or later. Windows 11 is tested. The macOS path is implemented and passed static/syntax checks plus platform unit tests, but has not been run on a Mac yet.
+**Requirements and scope:** DSH Desktop 0.3.0-rc.2 (other versions unverified), Node.js 22 or later. Windows 11 is tested. The macOS happy-path restart was verified on Apple Silicon / macOS 27.0: the old main process exited gracefully, the new process was detected, `state: success`, `forced: false`, and no launchctl job remained. The forced-cleanup-after-timeout branch and the folder picker were not exercised on a real Mac.
 
 > **A restart is not lossless.** The plugin tries graceful shutdown first; forced process-tree cleanup is a last-resort fallback after a timeout and can lose unsaved work. Save your work before restarting.
 

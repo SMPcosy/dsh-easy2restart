@@ -3,7 +3,7 @@
 # ============================================================================
 # 将「重启 + 安全归档」插件插入当前 profile 的配置树（宿主插件 + Web 客户端端）。
 # 安装方式（无需手工改 profile）：
-#   发布包（版本号必须与 package.json 一致）：dsh plugin --profile desktop add dsh-easy2restart@0.4.0
+#   发布包（版本号必须与 package.json 一致）：dsh plugin --profile desktop add dsh-easy2restart@0.4.2
 #   本地源码目录：       dsh plugin --profile desktop add link:<本目录绝对路径>
 # 卸载：把本条目从 profile 的 cordis.patch.yml / bundle 列表移除后重启 DSH。
 

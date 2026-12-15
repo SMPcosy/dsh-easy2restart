@@ -1,4 +1,4 @@
-// Easy2Restart 0.4.0 offline self-test. No running DSH instance is touched:
+// Easy2Restart 0.4.2 offline self-test. No running DSH instance is touched:
 // DSH_HOME points to a fresh temp directory and the real OS scheduler is replaced.
 import assert from "node:assert/strict";
 import fs from "node:fs";

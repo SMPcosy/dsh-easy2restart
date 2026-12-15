@@ -1,6 +1,6 @@
 {
   "name": "dsh-easy2restart",
-  "version": "0.4.0",
+  "version": "0.4.2",
   "type": "module",
   "description": "DSH plugin for Windows and macOS: first-run backup onboarding, a native folder picker, confirmation before archiving, strict protection against archiving or restarting while sessions are active, and a double-click restart with graceful close, bounded process-tree cleanup and failure dialogs.",
   "keywords": [
@@ -60,6 +60,7 @@
   "scripts": {
     "test": "node test/plugin.selftest.mjs && node --test test/platform.unit.test.mjs",
     "test:unit": "node --test test/platform.unit.test.mjs",
+    "check:readme": "node scripts/check-readme-assets.mjs",
     "test:e2e:mac": "node test/macos-restart.e2e.mjs",
     "test:helper:win": "powershell -NoProfile -ExecutionPolicy Bypass -File restart/tests/restart-helper.selftest.ps1"
   }

@@ -2,11 +2,20 @@
 
 本文件记录面向用户的变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-## 未发布
+## 0.4.2 — 2026-12-16
+
+**重启稳定性修复版（Windows + macOS，合并未发布的 0.4.1 macOS 修复）**
 
 ### 修复
 
-- **Windows 重启后残留的终端窗口会连带关闭 DSH**：重启 helper 启动新实例时改用 `DETACHED_PROCESS`，并注入 `ELECTRON_NO_ATTACH_CONSOLE=1`，避免新 DSH 附着 helper 的控制台。helper 退出后终端窗口自动关闭，关闭残留窗口不再影响新实例。
+- **Windows：残留终端窗口连带关闭 DSH**：重启 helper 启动新实例时改用 `DETACHED_PROCESS`，并注入 `ELECTRON_NO_ATTACH_CONSOLE=1`，避免新 DSH 附着 helper 的控制台。helper 退出后终端窗口自动关闭，关闭残留窗口不再影响新实例。
+- **macOS：新 DSH 已启动却被判失败**：macOS `ps` 会截断非最后一列，原先把 `comm` 放在中间只读回 `/Applications/De`。快照列序改为 `pid,ppid,lstart,stat,comm`，让可执行路径位于最后一列并按新列序解析，新进程校验恢复正常。
+- **macOS：重启后弹窗循环、helper 反复拉起**：`launchctl submit` 提交的 job 在 helper 退出后仍留在 launchd，会被反复启动。退出 trap 现在按自身 PID 匹配 label，只卸载 `com.deepseek.dsh-easy2restart.*` 前缀的 job；成功、失败与错误退出路径都会执行。直接调用（无 job）时为无操作。
+
+### 验证与边界
+
+- macOS 真机（Apple Silicon / macOS 27.0 / DSH Desktop 0.3.0-rc.2）验证成功重启：旧主进程优雅退出，新进程 3 秒内被识别，`forced=false`，`launchctl list` 无残留 job；超时强制清理分支与目录选择器未在 Mac 实机覆盖。
+- 平台单测增加 macOS 快照解析 fixture、launchctl 清理（成功/失败/no-op）行为测试与 trap 断言；Windows helper 隔离自测 7/7 通过。配置、备份与状态文件格式不变。
 
 ## 0.4.0 — 2026-12-16
 
