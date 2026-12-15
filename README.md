@@ -29,13 +29,13 @@
 
 ### npm
 
-> 需要 npm 上已有 `0.4.0`；若尚未上架，请使用下方的 Release 附件。
+> 已发布到 npm，可直接安装；离线环境或需要固定 tarball 时，可使用下方的 Release 附件。
 
 ```bash
 dsh plugin --profile desktop add dsh-easy2restart@0.4.0
 ```
 
-### GitHub Release 或本地 tgz
+### GitHub Release 或本地 tgz（离线 / 手动安装）
 
 从 [Releases](https://github.com/SMPcosy/dsh-easy2restart/releases) 下载 `dsh-easy2restart-0.4.0.tgz`，在 DSH「插件管理」中选择该文件安装；或执行：
 
@@ -180,7 +180,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File restart/tests/restart-helper
 ### Install
 
 ```bash
-# once 0.4.0 is published to npm
+# npm
 dsh plugin --profile desktop add dsh-easy2restart@0.4.0
 ```
 
