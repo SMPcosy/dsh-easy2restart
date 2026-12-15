@@ -2,6 +2,47 @@
 
 本文件记录面向用户的变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## 0.4.0 — 2026-12-16
+
+**安全与交互改造版（Windows + macOS，以 DSH 0.3.0-rc.2 为验证目标）**
+
+### 新增与变更
+
+- **首次启用引导**：首次打开即询问是否开启“会话归档备份”；选择开启时进入原生目录选择，确认可写后保存；选择暂不开启会记录 onboarding 状态，不再反复弹窗。右侧栏仍可随时更改。
+- **活动会话禁止归档**：按钮、菜单与“归档全部”入口均先经过确认；客户端与 Host 双重检查活动，异常亦拒绝，不自动停止任务、不传 `stopActivity: true`。归档成功才调度备份。
+- **安全重启流程**：按钮按全局活动（会话回合、子代理、后台任务及未知状态）置灰并可悬停看原因；单击握手、空闲时双击才提交。Windows helper 先发优雅关闭窗口消息，macOS 先用 AppleScript 请求正常退出；有界等待后才清理并核验整个进程树，再重启与检查新进程。失败有原生弹窗与前端失败弹窗；调度、watchdog 与状态检查不再把“已提交”当作“已成功”。
+- **路由与文件边界**：插件 HTTP 路由校验回环 socket、Host、Origin/Fetch Metadata 与请求方法；备份目录只接受原生选择器绑定的短时票据；备份扫描、归档浏览与打开添加根目录、路径穿越及符号链接防护。
+
+### 兼容性与验收边界
+
+- 保留配置、备份目录与历史备份格式；旧版保存的启用状态与目录按新校验规则读取。移除界面上的旧“倒计时停止并归档”语义。
+- 当前工作机为 Windows：插件离线自检、平台单测与 Windows helper 隔离自测已执行；真实 DSH 重启需在空闲时由用户验收，macOS 仅静态与语法审查，未在 Mac 实机运行。
+
+## 0.3.0 — 2026-12-15
+
+**Windows + macOS 通用版**：同一份包按 `process.platform` 自动选择重启、选目录、文件管理器与默认备份目录实现。
+
+### 新增
+
+- **macOS 重启**：detached `/bin/sh` helper 用 `ps -axo pid=,ppid=` 逐层收集 DSH 主进程的后代并 `SIGKILL` 整棵树（跳过 helper 自己），主进程退出后 `open -a` 重新打开 `DeepSeek Harness.app`；过程写 `diag.log`，并监听 helper 的 `error` 事件。
+- **macOS 文件夹选择器**：AppleScript `choose folder` 原生对话框；初始目录存在时作为 default location 传入。
+- **跨平台默认备份目录**：macOS/Linux 为 `~/DSH 归档备份`；Windows 若原默认 `F:\AI\会话归档备份\DSH` 仍存在则沿用，否则为 `%USERPROFILE%\DSH 归档备份`。
+- **文件管理器命令按平台生成**：macOS 目录用 `open`、文件用 `open -R`；Windows 保持 `explorer.exe` 与 `/select,`；Linux 保留 `xdg-open`。
+- 新增 `test/platform.unit.test.mjs`（12 条跨平台纯函数单测）与 `test/macos-restart.e2e.mjs`（临时假进程树上的重启端到端验证，手动运行）。
+
+### 修复
+
+- **macOS 上打开归档目录会让宿主崩溃**：0.2.3 无条件 `spawn("explorer.exe")`，`ENOENT` 的 `error` 事件无人监听变成未捕获异常。现在按平台选命令并监听 `error`，失败只写日志。
+- **macOS 上传目录树展开失败**：客户端原来用 `\` 拼接子目录路径；宿主列目录响应新增跨平台 `path` 字段，客户端优先使用它，fallback 也按路径分隔符判断。
+- **非 Windows 平台误走 schtasks**：现在只有 `win32` 执行计划任务分支，其它平台返回未调度；客户端在 `scheduled === false` 时不会卡在「重启中」。
+- **Windows 选目录中文路径可能乱码**：PowerShell 选目录脚本显式把 Console 输出编码设为 UTF-8，且保留路径单引号转义。
+
+### 兼容性
+
+- HTTP 路由、归档/备份数据格式、`config.json`、`_auto-backup-state.json` 均不变；已有 macOS 手工补丁升级后无需迁移数据。
+- Windows 重启仍用 `restart/restart.ps1` + Task Scheduler；macOS 不再需要单独改 `node_modules`。
+- 仍要求 Node.js ≥ 22；macOS 重启需要 `/bin/sh`、`ps`、`awk`、`open`（系统自带），选目录需要 `osascript`（系统自带）。
+
 ## 0.2.3 — 2026-10-31
 
 0.2.2 发布后 10 分钟内实测到的安装口径问题，只改文档与安装命令，代码零改动。
